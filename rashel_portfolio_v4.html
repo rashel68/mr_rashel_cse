@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap');
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --green: #00ff88; --green-dim: #00cc66; --green-dark: #003322;
+    --green-glow: rgba(0,255,136,0.15); --bg: #0a0f0a;
+    --panel: #111a11; --border: #1a2f1a; --text: #c0ffc0; --text-dim: #5a8a5a;
+    --amber: #ffbb00; --red: #ff4444; --cyan: #00ffee; --purple: #bb88ff;
+  }
+  body { background: var(--bg); color: var(--text); font-family: 'Share Tech Mono', monospace; min-height: 100vh; overflow-x: hidden; }
+  body::before { content:''; position:fixed; top:0;left:0;right:0;bottom:0; background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.03) 2px,rgba(0,0,0,0.03) 4px); pointer-events:none; z-index:1000; }
+  #matrix-bg { position:fixed;top:0;left:0;width:100%;height:100%;opacity:0.04;z-index:0;pointer-events:none; }
+  .wrapper { position:relative;z-index:1;max-width:880px;margin:0 auto;padding:0 24px 60px; }
+
+  nav { display:flex;align-items:center;justify-content:space-between;padding:16px 0;border-bottom:1px solid var(--border);flex-wrap:wrap;gap:10px; }
+  .nav-logo { font-family:'Orbitron',sans-serif;font-size:12px;color:var(--green);letter-spacing:3px; }
+  .nav-links { display:flex;gap:14px;list-style:none;flex-wrap:wrap; }
+  .nav-links a { color:var(--text-dim);text-decoration:none;font-size:11px;letter-spacing:1px;transition:color 0.2s;cursor:pointer; }
+  .nav-links a:hover,.nav-links a.active { color:var(--green); }
+
+  .section { display:none;padding-top:40px; }
+  .section.active { display:block; }
+
+  /* HERO */
+  .hero-layout { display:grid;grid-template-columns:1fr auto;gap:28px;align-items:start; }
+  .prompt-line { font-size:12px;color:var(--text-dim);margin-bottom:6px; }
+  .prompt-line span { color:var(--green); }
+  .hero-name { font-family:'Orbitron',sans-serif;font-size:clamp(22px,4vw,44px);font-weight:900;color:var(--green);letter-spacing:4px;line-height:1.1;margin:10px 0 5px;text-shadow:0 0 30px rgba(0,255,136,0.3); }
+  .hero-title { font-size:12px;color:var(--amber);letter-spacing:3px;margin-bottom:6px; }
+  .hero-exp { font-size:11px;color:var(--cyan);letter-spacing:2px;margin-bottom:16px; }
+  .hero-desc { font-size:12px;color:var(--text-dim);line-height:1.9;max-width:500px;margin-bottom:22px;border-left:2px solid var(--green-dim);padding-left:14px; }
+  .status-bar { display:flex;gap:14px;flex-wrap:wrap;margin-bottom:26px; }
+  .status-item { display:flex;align-items:center;gap:8px;font-size:11px;color:var(--text-dim); }
+  .dot { width:7px;height:7px;border-radius:50%;background:var(--green);animation:pulse 2s infinite; }
+  .dot.amber{background:var(--amber);animation-delay:0.5s;} .dot.cyan{background:var(--cyan);animation-delay:1s;} .dot.purple{background:var(--purple);animation-delay:1.5s;}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.3}}
+  .cta-row { display:flex;gap:9px;flex-wrap:wrap; }
+  .btn { font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:1px;padding:9px 17px;border-radius:3px;cursor:pointer;transition:all 0.2s;text-decoration:none;display:inline-flex;align-items:center;gap:7px; }
+  .btn-primary { background:var(--green);color:#000;border:none;font-weight:bold; }
+  .btn-primary:hover { background:#00ffaa;box-shadow:0 0 20px rgba(0,255,136,0.4); }
+  .btn-outline { background:transparent;color:var(--green);border:1px solid var(--green); }
+  .btn-outline:hover { background:var(--green-glow); }
+  .btn-amber { background:transparent;color:var(--amber);border:1px solid var(--amber); }
+  .btn-amber:hover { background:rgba(255,187,0,0.1); }
+
+  /* PHOTO */
+  .photo-widget { display:flex;flex-direction:column;align-items:center;gap:10px;flex-shrink:0; }
+  .photo-frame { width:148px;height:148px;border-radius:4px;border:1px solid var(--green-dim);background:var(--panel);overflow:hidden;position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer; }
+  .photo-frame::before { content:'';position:absolute;top:0;left:0;right:0;bottom:0;background:repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(0,255,136,0.03) 3px,rgba(0,255,136,0.03) 4px);z-index:2;pointer-events:none; }
+  .photo-frame img { width:100%;height:100%;object-fit:cover;display:none; }
+  .photo-placeholder { display:flex;flex-direction:column;align-items:center;gap:8px;font-size:10px;color:var(--text-dim);letter-spacing:1px;text-align:center;padding:12px; }
+  .photo-corner{position:absolute;width:10px;height:10px;border-color:var(--green);border-style:solid;}
+  .photo-corner.tl{top:6px;left:6px;border-width:2px 0 0 2px;} .photo-corner.tr{top:6px;right:6px;border-width:2px 2px 0 0;}
+  .photo-corner.bl{bottom:6px;left:6px;border-width:0 0 2px 2px;} .photo-corner.br{bottom:6px;right:6px;border-width:0 2px 2px 0;}
+  .photo-upload-label { font-size:10px;color:var(--text-dim);letter-spacing:1px;cursor:pointer;padding:5px 12px;border:1px solid var(--border);border-radius:2px;transition:color 0.2s,border-color 0.2s;text-align:center; }
+  .photo-upload-label:hover { color:var(--green);border-color:var(--green-dim); }
+  #photo-input { display:none; }
+
+  /* STATS */
+  .stats-row { display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:28px; }
+  .stat-card { background:var(--panel);border:1px solid var(--border);border-radius:4px;padding:14px;text-align:center; }
+  .stat-num { font-family:'Orbitron',sans-serif;font-size:26px;font-weight:900;color:var(--green);line-height:1; }
+  .stat-num.amber{color:var(--amber);} .stat-num.cyan-s{color:var(--cyan);} .stat-num.purple-s{color:var(--purple);}
+  .stat-label { font-size:10px;color:var(--text-dim);letter-spacing:1px;margin-top:5px;line-height:1.5; }
+
+  /* TERMINAL */
+  .terminal { background:var(--panel);border:1px solid var(--border);border-radius:6px;margin-top:32px;overflow:hidden; }
+  .terminal-header { background:#0d150d;border-bottom:1px solid var(--border);padding:9px 14px;display:flex;align-items:center;gap:8px; }
+  .t-dot{width:10px;height:10px;border-radius:50%;} .t-dot.r{background:#ff5f57;} .t-dot.y{background:#febc2e;} .t-dot.g{background:#28c840;}
+  .terminal-title{font-size:11px;color:var(--text-dim);margin-left:8px;letter-spacing:1px;}
+  .terminal-body{padding:16px;font-size:12px;line-height:2;}
+  .t-cmd{color:var(--green);} .t-out{color:var(--text-dim);padding-left:16px;}
+  .t-key{color:var(--amber);} .t-val{color:var(--text);}
+  .t-cursor{display:inline-block;width:8px;height:14px;background:var(--green);vertical-align:middle;animation:blink 1s step-end infinite;margin-left:2px;}
+  @keyframes blink{50%{opacity:0}}
+
+  /* SECTION LABEL */
+  .section-label{font-size:11px;color:var(--text-dim);letter-spacing:3px;margin-bottom:18px;}
+  .section-label::before{content:'> ';color:var(--green);}
+
+  /* SKILLS */
+  .skills-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:12px;margin-bottom:32px;}
+  .skill-card{background:var(--panel);border:1px solid var(--border);border-radius:4px;padding:16px;transition:border-color 0.2s,box-shadow 0.2s;}
+  .skill-card:hover{border-color:var(--green-dim);box-shadow:0 0 12px rgba(0,255,136,0.05);}
+  .skill-card.hl-amber{border-color:rgba(255,187,0,0.2);}
+  .skill-card.hl-cyan{border-color:rgba(0,255,238,0.2);}
+  .skill-card.hl-purple{border-color:rgba(187,136,255,0.25);}
+  .skill-icon{font-size:18px;margin-bottom:8px;display:block;}
+  .skill-name{font-family:'Orbitron',sans-serif;font-size:10px;letter-spacing:2px;margin-bottom:9px;}
+  .skill-name.g{color:var(--green);} .skill-name.a{color:var(--amber);} .skill-name.c{color:var(--cyan);} .skill-name.p{color:var(--purple);}
+  .skill-tags{display:flex;flex-wrap:wrap;gap:5px;}
+  .tag{font-size:10px;padding:2px 7px;border-radius:2px;letter-spacing:0.5px;}
+  .tag.tg{background:var(--green-dark);color:var(--green-dim);}
+  .tag.ta{background:rgba(255,187,0,0.08);color:var(--amber);}
+  .tag.tc{background:rgba(0,255,238,0.07);color:var(--cyan);}
+  .tag.tp{background:rgba(187,136,255,0.08);color:var(--purple);}
+
+  /* BARS */
+  .bar-row{margin-bottom:11px;}
+  .bar-label{display:flex;justify-content:space-between;font-size:11px;color:var(--text-dim);margin-bottom:4px;}
+  .bar-label span:last-child{color:var(--green);}
+  .bar-track{height:4px;background:var(--border);border-radius:2px;overflow:hidden;}
+  .bar-fill{height:100%;border-radius:2px;width:0;transition:width 1.3s ease;}
+  .bf-g{background:var(--green);} .bf-a{background:var(--amber);} .bf-c{background:var(--cyan);} .bf-p{background:var(--purple);}
+
+  /* EXPERIENCE TIMELINE */
+  .exp-timeline{position:relative;padding-left:26px;}
+  .exp-timeline::before{content:'';position:absolute;left:0;top:8px;bottom:8px;width:1px;background:var(--border);}
+  .exp-item{position:relative;margin-bottom:26px;}
+  .exp-dot{position:absolute;left:-30px;top:7px;width:8px;height:8px;border-radius:50%;}
+  .ed-g{background:var(--green);box-shadow:0 0 8px rgba(0,255,136,0.5);}
+  .ed-a{background:var(--amber);box-shadow:0 0 8px rgba(255,187,0,0.5);}
+  .ed-c{background:var(--cyan);box-shadow:0 0 8px rgba(0,255,238,0.5);}
+  .ed-p{background:var(--purple);box-shadow:0 0 8px rgba(187,136,255,0.5);}
+  .exp-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:5px;flex-wrap:wrap;gap:6px;}
+  .exp-title{font-family:'Orbitron',sans-serif;font-size:11px;letter-spacing:1px;}
+  .exp-title.eg{color:var(--green);} .exp-title.ea{color:var(--amber);} .exp-title.ec{color:var(--cyan);} .exp-title.ep{color:var(--purple);}
+  .exp-badge{font-size:9px;padding:2px 9px;border-radius:2px;letter-spacing:1px;white-space:nowrap;}
+  .eb-g{background:rgba(0,255,136,0.1);color:var(--green);}
+  .eb-a{background:rgba(255,187,0,0.1);color:var(--amber);}
+  .eb-c{background:rgba(0,255,238,0.1);color:var(--cyan);}
+  .eb-p{background:rgba(187,136,255,0.1);color:var(--purple);}
+  .exp-desc{font-size:11px;color:var(--text-dim);line-height:1.9;}
+  .exp-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;}
+
+  /* PROJECTS */
+  .projects-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(248px,1fr));gap:12px;}
+  .project-card{background:var(--panel);border:1px solid var(--border);border-radius:4px;padding:16px;transition:border-color 0.25s,transform 0.25s;cursor:pointer;}
+  .project-card:hover{border-color:var(--green-dim);transform:translateY(-3px);}
+  .project-card.featured{border-color:rgba(0,255,136,0.25);grid-column:1/-1;}
+  .proj-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:7px;}
+  .proj-name{font-family:'Orbitron',sans-serif;font-size:10px;color:var(--green);letter-spacing:1px;}
+  .proj-badge{font-size:9px;padding:2px 7px;border-radius:2px;letter-spacing:1px;}
+  .badge-live{background:rgba(0,255,136,0.15);color:var(--green);}
+  .badge-wip{background:rgba(255,187,0,0.15);color:var(--amber);}
+  .badge-done{background:rgba(0,255,238,0.12);color:var(--cyan);}
+  .proj-desc{font-size:11px;color:var(--text-dim);line-height:1.8;margin-bottom:11px;}
+  .proj-stack{display:flex;flex-wrap:wrap;gap:5px;}
+
+  /* CONTACT */
+  .contact-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px;margin-bottom:26px;}
+  .contact-card{background:var(--panel);border:1px solid var(--border);border-radius:4px;padding:13px;display:flex;align-items:center;gap:10px;cursor:pointer;transition:border-color 0.2s;text-decoration:none;}
+  .contact-card:hover{border-color:var(--green-dim);}
+  .contact-icon{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0;font-weight:bold;}
+  .ci-g{background:rgba(0,255,136,0.1);color:var(--green);} .ci-a{background:rgba(255,187,0,0.1);color:var(--amber);}
+  .ci-c{background:rgba(0,255,238,0.1);color:var(--cyan);} .ci-r{background:rgba(255,68,68,0.1);color:var(--red);}
+  .ci-f{background:rgba(100,150,255,0.1);color:#6699ff;}
+  .contact-label{font-size:10px;color:var(--text-dim);letter-spacing:1px;}
+  .contact-value{font-size:10px;color:var(--text);margin-top:2px;word-break:break-all;}
+  .contact-form{display:flex;flex-direction:column;gap:10px;}
+  .form-field{display:flex;flex-direction:column;gap:4px;}
+  .form-label{font-size:11px;color:var(--text-dim);letter-spacing:1px;}
+  .form-input,.form-textarea{background:var(--panel);border:1px solid var(--border);border-radius:3px;color:var(--text);font-family:'Share Tech Mono',monospace;font-size:12px;padding:9px 12px;outline:none;transition:border-color 0.2s;resize:none;}
+  .form-input:focus,.form-textarea:focus{border-color:var(--green-dim);}
+  .form-textarea{height:88px;}
+
+  /* CV */
+  .cv-panel{background:var(--panel);border:1px solid var(--border);border-radius:4px;padding:18px;margin-bottom:14px;}
+  .cv-title-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;}
+  .cv-title{font-family:'Orbitron',sans-serif;font-size:11px;color:var(--green);letter-spacing:2px;}
+  .cv-meta{font-size:10px;color:var(--text-dim);}
+  .cv-preview{background:var(--bg);border:1px solid var(--border);border-radius:3px;padding:13px;margin-bottom:13px;font-size:11px;line-height:2;color:var(--text-dim);}
+  .cv-row{display:flex;gap:8px;}
+  .cv-key{color:var(--green-dim);min-width:110px;flex-shrink:0;}
+  .cv-val{color:var(--text);}
+  .cv-actions{display:flex;gap:8px;flex-wrap:wrap;}
+
+  @media(max-width:580px){
+    .hero-layout{grid-template-columns:1fr;}
+    .photo-widget{flex-direction:row;justify-content:flex-start;}
+    .photo-frame{width:96px;height:96px;}
+  }
+</style>
+
+<canvas id="matrix-bg"></canvas>
+<div class="wrapper">
+  <nav>
+    <div class="nav-logo">RASHEL.SYS</div>
+    <ul class="nav-links">
+      <li><a onclick="show('home')" class="active" id="nav-home">HOME</a></li>
+      <li><a onclick="show('skills')" id="nav-skills">SKILLS</a></li>
+      <li><a onclick="show('experience')" id="nav-experience">EXPERIENCE</a></li>
+      <li><a onclick="show('projects')" id="nav-projects">PROJECTS</a></li>
+      <li><a onclick="show('contact')" id="nav-contact">CONTACT</a></li>
+      <li><a onclick="show('cv')" id="nav-cv" style="color:var(--amber)">CV</a></li>
+    </ul>
+  </nav>
+
+  <!-- HOME -->
+  <div class="section active" id="sec-home">
+    <div class="hero-layout">
+      <div>
+        <div class="prompt-line"><span>root@rashel</span>:~$ ./whoami.sh</div>
+        <div class="hero-name">MD. RASHEL</div>
+        <div class="hero-title">SYSTEM ENGINEER &amp; PROGRAMMER</div>
+        <div class="hero-exp">&#x25B8; 5+ YRS &nbsp;|&nbsp; OMR SPECIALIST &nbsp;|&nbsp; DATA ANALYST &nbsp;|&nbsp; INNOVATIVE SYSTEM DESIGNER</div>
+        <p class="hero-desc">Building resilient systems and solving complex problems — creatively. From OMR-powered admission, recruitment &amp; election systems to data pipelines, innovative system design, and modern web platforms. 250+ completed projects.</p>
+        <div class="status-bar">
+          <div class="status-item"><div class="dot"></div> AVAILABLE FOR WORK</div>
+          <div class="status-item"><div class="dot amber"></div> DHAKA, BD</div>
+          <div class="status-item"><div class="dot cyan"></div> 250+ PROJECTS</div>
+          <div class="status-item"><div class="dot purple"></div> INNOVATIVE DESIGNER</div>
+        </div>
+        <div class="cta-row">
+          <button class="btn btn-primary" onclick="show('experience')">MY EXPERIENCE</button>
+          <button class="btn btn-amber" onclick="downloadCV()">&#11123; DOWNLOAD CV</button>
+          <button class="btn btn-outline" onclick="show('contact')">CONTACT</button>
+        </div>
+      </div>
+      
+    </div>
+
+    <div class="stats-row" style="margin-top:32px;">
+      <div class="stat-card"><div class="stat-num">5+</div><div class="stat-label">YEARS OF<br>EXPERIENCE</div></div>
+      <div class="stat-card"><div class="stat-num amber">60+</div><div class="stat-label">ADMISSION<br>TESTS</div></div>
+      <div class="stat-card"><div class="stat-num" style="color:var(--green);font-size:22px;">150+</div><div class="stat-label">RECRUITMENT<br>TESTS</div></div>
+      <div class="stat-card"><div class="stat-num cyan-s">40+</div><div class="stat-label">ELECTION<br>VOTINGS</div></div>
+      <div class="stat-card"><div class="stat-num purple-s" style="font-size:18px;">250+</div><div class="stat-label">TOTAL<br>PROJECTS</div></div>
+    </div>
+
+    <div class="terminal">
+      <div class="terminal-header">
+        <div class="t-dot r"></div><div class="t-dot y"></div><div class="t-dot g"></div>
+        <div class="terminal-title">bash — rashel@system-eng ~ — 80x24</div>
+      </div>
+      <div class="terminal-body">
+        <div class="t-cmd">$ cat profile.json</div>
+        <div class="t-out"><span class="t-key">"name"</span>: <span class="t-val">"Md. Rashel"</span>,</div>
+        <div class="t-out"><span class="t-key">"role"</span>: <span class="t-val">"System Engineer &amp; Programmer"</span>,</div>
+        <div class="t-out"><span class="t-key">"experience"</span>: <span class="t-val">"5+ years"</span>,</div>
+        <div class="t-out"><span class="t-key">"specializations"</span>: <span class="t-val">["OMR Systems","Innovative System Design","Data Analysis","FoxPro","Adobe Design","Web Dev"]</span>,</div>
+        <div class="t-out"><span class="t-key">"omr_projects"</span>: <span class="t-val">{ admission: <span style="color:var(--amber)">60+</span>, recruitment: <span style="color:var(--green)">150+</span>, election: <span style="color:var(--cyan)">40+</span> }</span>,</div>
+        <div class="t-out"><span class="t-key">"status"</span>: <span class="t-val" style="color:var(--green)">"open_to_opportunities"</span></div>
+        <div style="margin-top:10px;" class="t-cmd">$ <div class="t-cursor"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SKILLS -->
+  <div class="section" id="sec-skills">
+    <div class="section-label">TECHNICAL STACK</div>
+    <div class="skills-grid">
+
+      <div class="skill-card hl-cyan">
+        <span class="skill-icon">&#128663;</span>
+        <div class="skill-name c">OMR SYSTEMS</div>
+        <div class="skill-tags">
+          <span class="tag tc">OMR Scanner</span><span class="tag tc">MCQ Sheet Design</span>
+          <span class="tag tc">Litho Coded OMR</span><span class="tag tc">Result Automation</span>
+          <span class="tag tc">Bubble Sheet</span>
+        </div>
+      </div>
+
+      <div class="skill-card hl-purple">
+        <span class="skill-icon">&#128161;</span>
+        <div class="skill-name p">INNOVATIVE SYSTEM DESIGN</div>
+        <div class="skill-tags">
+          <span class="tag tp">System Architecture</span><span class="tag tp">Accuracy Checking</span>
+          <span class="tag tp">Process Optimization</span><span class="tag tp">Creative Engineering</span>
+          <span class="tag tp">Quality Assurance</span>
+        </div>
+      </div>
+
+      <div class="skill-card hl-amber">
+        <span class="skill-icon">&#127912;</span>
+        <div class="skill-name a">ADOBE DESIGN</div>
+        <div class="skill-tags">
+          <span class="tag ta">Illustrator</span><span class="tag ta">Photoshop</span>
+          <span class="tag ta">MCQ OMR Sheet</span><span class="tag ta">Litho Coded Sheet</span>
+          <span class="tag ta">Print Layout</span>
+        </div>
+      </div>
+
+      <div class="skill-card hl-amber">
+        <span class="skill-icon">&#128202;</span>
+        <div class="skill-name a">DATA ANALYSIS</div>
+        <div class="skill-tags">
+          <span class="tag ta">MS Excel Advanced</span><span class="tag ta">Data Processing</span>
+          <span class="tag ta">Result Processing</span><span class="tag tg">SQL</span><span class="tag tg">Python</span>
+        </div>
+      </div>
+
+      <div class="skill-card">
+        <span class="skill-icon">&#128187;</span>
+        <div class="skill-name g">LANGUAGES</div>
+        <div class="skill-tags">
+          <span class="tag tg">Python</span><span class="tag tg">C/C++</span><span class="tag tg">JavaScript</span>
+          <span class="tag tg">Bash</span><span class="tag tg">SQL</span><span class="tag ta">FoxPro</span>
+        </div>
+      </div>
+
+      <div class="skill-card hl-amber">
+        <span class="skill-icon">&#128196;</span>
+        <div class="skill-name a">MS OFFICE ADVANCED</div>
+        <div class="skill-tags">
+          <span class="tag ta">Excel Advanced</span><span class="tag ta">Macros / VBA</span>
+          <span class="tag ta">Dashboards</span><span class="tag tg">Word</span><span class="tag tg">PowerPoint</span><span class="tag tg">Access</span>
+        </div>
+      </div>
+
+      <div class="skill-card">
+        <span class="skill-icon">&#9749;</span>
+        <div class="skill-name g">BACKEND</div>
+        <div class="skill-tags">
+          <span class="tag tg">Node.js</span><span class="tag tg">Django</span><span class="tag tg">REST APIs</span>
+          <span class="tag tg">PostgreSQL</span><span class="tag tg">Redis</span>
+        </div>
+      </div>
+
+      <div class="skill-card">
+        <span class="skill-icon">&#127760;</span>
+        <div class="skill-name g">WEB DEVELOPMENT</div>
+        <div class="skill-tags">
+          <span class="tag tg">React</span><span class="tag tg">HTML/CSS</span>
+          <span class="tag tg">TypeScript</span><span class="tag tg">Vue</span>
+        </div>
+      </div>
+
+      <div class="skill-card">
+        <span class="skill-icon">&#9881;</span>
+        <div class="skill-name g">SYSTEMS</div>
+        <div class="skill-tags">
+          <span class="tag tg">Linux</span><span class="tag tg">Networking</span><span class="tag tg">POSIX</span><span class="tag tg">Shell</span>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="section-label">PROFICIENCY</div>
+    <div id="bars">
+      <div class="bar-row"><div class="bar-label"><span>OMR Systems &amp; Sheet Design</span><span>98%</span></div><div class="bar-track"><div class="bar-fill bf-c" data-w="98"></div></div></div>
+      <div class="bar-row"><div class="bar-label"><span>Innovative System Design &amp; Accuracy</span><span>95%</span></div><div class="bar-track"><div class="bar-fill bf-p" data-w="95"></div></div></div>
+      <div class="bar-row"><div class="bar-label"><span>Data Analysis &amp; MS Excel Advanced</span><span>94%</span></div><div class="bar-track"><div class="bar-fill bf-a" data-w="94"></div></div></div>
+      <div class="bar-row"><div class="bar-label"><span>Adobe Illustrator &amp; Photoshop</span><span>88%</span></div><div class="bar-track"><div class="bar-fill bf-a" data-w="88"></div></div></div>
+      <div class="bar-row"><div class="bar-label"><span>Systems Engineering &amp; Programming</span><span>92%</span></div><div class="bar-track"><div class="bar-fill bf-g" data-w="92"></div></div></div>
+      <div class="bar-row"><div class="bar-label"><span>FoxPro Programming</span><span>88%</span></div><div class="bar-track"><div class="bar-fill bf-g" data-w="88"></div></div></div>
+      <div class="bar-row"><div class="bar-label"><span>Backend Development</span><span>82%</span></div><div class="bar-track"><div class="bar-fill bf-g" data-w="82"></div></div></div>
+      <div class="bar-row"><div class="bar-label"><span>Web Development</span><span>78%</span></div><div class="bar-track"><div class="bar-fill bf-g" data-w="78"></div></div></div>
+    </div>
+  </div>
+
+  <!-- EXPERIENCE -->
+  <div class="section" id="sec-experience">
+    <div class="section-label">CAREER &amp; EXPERTISE TIMELINE</div>
+
+    <div class="stats-row" style="margin-bottom:28px;">
+      <div class="stat-card"><div class="stat-num">5+</div><div class="stat-label">YEARS<br>ENGINEERING</div></div>
+      <div class="stat-card"><div class="stat-num amber">60+</div><div class="stat-label">ADMISSION<br>TESTS</div></div>
+      <div class="stat-card"><div class="stat-num" style="color:var(--green);font-size:22px;">150+</div><div class="stat-label">RECRUITMENT<br>TESTS</div></div>
+      <div class="stat-card"><div class="stat-num cyan-s">40+</div><div class="stat-label">ELECTION<br>VOTINGS</div></div>
+      <div class="stat-card"><div class="stat-num purple-s" style="font-size:18px;">250+</div><div class="stat-label">TOTAL<br>DONE</div></div>
+    </div>
+
+    <div class="exp-timeline">
+
+      <!-- 1 -->
+      <div class="exp-item">
+        <div class="exp-dot ed-g"></div>
+        <div class="exp-header">
+          <div class="exp-title eg">&#x25B6; SYSTEM ENGINEERING &amp; PROGRAMMING</div>
+          <span class="exp-badge eb-g">5+ YEARS</span>
+        </div>
+        <p class="exp-desc">Designing, building and maintaining production-grade software systems and infrastructure. Expert across multiple platforms and languages — from low-level C/C++ to modern web stacks. Deep focus on reliability, performance, and maintainability.</p>
+        <div class="exp-tags">
+          <span class="tag tg">Python</span><span class="tag tg">C/C++</span><span class="tag tg">Linux</span><span class="tag tg">Shell</span><span class="tag tg">Networking</span>
+        </div>
+      </div>
+
+      <!-- 2 INNOVATIVE -->
+      <div class="exp-item">
+        <div class="exp-dot ed-p"></div>
+        <div class="exp-header">
+          <div class="exp-title ep">&#x25B6; INNOVATIVE SYSTEM DESIGN &amp; ACCURACY CHECKING</div>
+          <span class="exp-badge eb-p">SPECIALIST</span>
+        </div>
+        <p class="exp-desc">Engineering original, creative system architectures for high-stakes operations where standard solutions fall short. Specializes in designing end-to-end workflows from scratch, building accuracy verification layers, cross-checking result integrity, and eliminating human error in large-scale data and exam processing pipelines.</p>
+        <div class="exp-tags">
+          <span class="tag tp">System Architecture</span><span class="tag tp">Accuracy Verification</span>
+          <span class="tag tp">Process Design</span><span class="tag tp">Quality Control</span><span class="tag tp">Error Elimination</span>
+        </div>
+      </div>
+
+      <!-- 3 OMR SPECIALIST -->
+      <div class="exp-item">
+        <div class="exp-dot ed-c"></div>
+        <div class="exp-header">
+          <div class="exp-title ec">&#x25B6; OMR SCANNER SPECIALIST</div>
+          <span class="exp-badge eb-c">SPECIALIST</span>
+        </div>
+        <p class="exp-desc">End-to-end OMR (Optical Mark Recognition) system design, deployment, and result processing. Built and operated custom OMR workflows for large-scale national and institutional projects — from hardware setup to automated result generation, verification, and delivery.</p>
+        <div class="exp-tags">
+          <span class="tag tc">OMR Hardware</span><span class="tag tc">MCQ Sheet Design</span>
+          <span class="tag tc">Litho Coded OMR</span><span class="tag tc">Result Automation</span><span class="tag tc">QC</span>
+        </div>
+      </div>
+
+      <!-- 4 ADMISSION — FIRST -->
+      <div class="exp-item">
+        <div class="exp-dot ed-a"></div>
+        <div class="exp-header">
+          <div class="exp-title ea">&#x25B6; UNIVERSITY ADMISSION TEST RESULT PROCESSING</div>
+          <span class="exp-badge eb-a">60+ PROJECTS</span>
+        </div>
+        <p class="exp-desc">Full-cycle university admission test result processing using OMR systems — from question paper alignment and bubble sheet design, to mass scanning, automated scoring, merit ranking, and final PDF report delivery. Processed hundreds of thousands of answer sheets with exceptional accuracy and rapid turnaround.</p>
+        <div class="exp-tags">
+          <span class="tag tc">OMR Scanning</span><span class="tag ta">Admission Analytics</span>
+          <span class="tag tg">Merit Ranking</span><span class="tag tp">Mass Processing</span><span class="tag ta">Result Reports</span>
+        </div>
+      </div>
+
+      <!-- 5 RECRUITMENT — SECOND -->
+      <div class="exp-item">
+        <div class="exp-dot ed-g"></div>
+        <div class="exp-header">
+          <div class="exp-title eg">&#x25B6; RECRUITMENT TEST RESULT PROCESSING</div>
+          <span class="exp-badge eb-g">150+ PROJECTS</span>
+        </div>
+        <p class="exp-desc">Designed and executed complete recruitment test systems for government and private sector organizations — answer sheet creation, mass scanning, automated scoring, merit list generation, and verified result report delivery. Largest volume domain with 150+ completed engagements.</p>
+        <div class="exp-tags">
+          <span class="tag tc">OMR</span><span class="tag ta">Data Processing</span>
+          <span class="tag tg">Merit Lists</span><span class="tag tp">Result Reports</span><span class="tag tg">Gov &amp; Private Sector</span>
+        </div>
+      </div>
+
+      <!-- 6 ELECTION — THIRD -->
+      <div class="exp-item">
+        <div class="exp-dot ed-c"></div>
+        <div class="exp-header">
+          <div class="exp-title ec">&#x25B6; ELECTION VOTING SYSTEMS</div>
+          <span class="exp-badge eb-c">40+ PROJECTS</span>
+        </div>
+        <p class="exp-desc">Developed and operated OMR-based election voting and vote counting systems for institutional elections, union voting, and organizational balloting. Ensured accuracy, transparency, and tamper-proof result generation at every stage of the process.</p>
+        <div class="exp-tags">
+          <span class="tag tc">Ballot Design</span><span class="tag tc">Vote Counting</span>
+          <span class="tag tp">Result Verification</span><span class="tag ta">Data Integrity</span><span class="tag tc">Transparency</span>
+        </div>
+      </div>
+
+      <!-- 7 ADOBE DESIGN -->
+      <div class="exp-item">
+        <div class="exp-dot ed-a"></div>
+        <div class="exp-header">
+          <div class="exp-title ea">&#x25B6; ADOBE ILLUSTRATOR &amp; PHOTOSHOP — OMR SHEET DESIGN</div>
+          <span class="exp-badge eb-a">SPECIALIST</span>
+        </div>
+        <p class="exp-desc">Professional design of MCQ OMR answer sheets and Litho Coded OMR sheets using Adobe Illustrator and Photoshop. Produces print-ready, scanner-optimized sheet layouts with precision registration marks, timing marks, and coded identification fields for high-accuracy scanning.</p>
+        <div class="exp-tags">
+          <span class="tag ta">Adobe Illustrator</span><span class="tag ta">Photoshop</span>
+          <span class="tag tc">MCQ OMR Sheet</span><span class="tag tc">Litho Coded OMR</span><span class="tag ta">Print-Ready Layout</span>
+        </div>
+      </div>
+
+      <!-- 8 DATA ANALYSIS -->
+      <div class="exp-item">
+        <div class="exp-dot ed-a"></div>
+        <div class="exp-header">
+          <div class="exp-title ea">&#x25B6; DATA ANALYSIS</div>
+          <span class="exp-badge eb-a">EXPERT</span>
+        </div>
+        <p class="exp-desc">Structured data collection, cleaning, transformation, and insight generation for institutional and organizational needs. Delivered analytical reports, dashboards, and decision-support outputs for clients across education, HR, and governance sectors.</p>
+        <div class="exp-tags">
+          <span class="tag ta">MS Excel Advanced</span><span class="tag tg">Python</span>
+          <span class="tag tg">SQL</span><span class="tag ta">Pivot Tables</span><span class="tag ta">Data Modeling</span>
+        </div>
+      </div>
+
+      <!-- 9 MS OFFICE -->
+      <div class="exp-item">
+        <div class="exp-dot ed-a"></div>
+        <div class="exp-header">
+          <div class="exp-title ea">&#x25B6; MS EXCEL &amp; MS OFFICE ADVANCED</div>
+          <span class="exp-badge eb-a">SPECIALIST</span>
+        </div>
+        <p class="exp-desc">Advanced MS Excel workflows including complex formulas, macros (VBA), dynamic dashboards, automated report generation, data validation, and large dataset management. Full MS Office suite power-user for documents, presentations, and database management.</p>
+        <div class="exp-tags">
+          <span class="tag ta">VBA / Macros</span><span class="tag ta">Advanced Formulas</span>
+          <span class="tag ta">Dashboards</span><span class="tag tg">Access DB</span><span class="tag tg">Word / PPT</span>
+        </div>
+      </div>
+
+      <!-- 10 FOXPRO -->
+      <div class="exp-item">
+        <div class="exp-dot ed-g"></div>
+        <div class="exp-header">
+          <div class="exp-title eg">&#x25B6; FOXPRO PROGRAMMING</div>
+          <span class="exp-badge eb-g">SPECIALIST</span>
+        </div>
+        <p class="exp-desc">Database-driven application development using Visual FoxPro. Built legacy management systems, data entry interfaces, and reporting tools for institutional clients. Expert in FoxPro's xBase language, indexed file systems, and report generation.</p>
+        <div class="exp-tags">
+          <span class="tag ta">Visual FoxPro</span><span class="tag tg">xBase</span>
+          <span class="tag tg">Database Design</span><span class="tag tg">Report Builder</span>
+        </div>
+      </div>
+
+      <!-- 11 WEB DEV -->
+      <div class="exp-item">
+        <div class="exp-dot ed-g"></div>
+        <div class="exp-header">
+          <div class="exp-title eg">&#x25B6; WEB DEVELOPMENT</div>
+          <span class="exp-badge eb-g">PASSIONATE</span>
+        </div>
+        <p class="exp-desc">Passionate web developer building modern, responsive, and visually engaging web applications. Comfortable across the full stack — from backend APIs to polished frontend interfaces — with a creative eye for design and UX.</p>
+        <div class="exp-tags">
+          <span class="tag tg">React</span><span class="tag tg">Node.js</span><span class="tag tg">HTML/CSS</span>
+          <span class="tag tg">TypeScript</span><span class="tag tg">Django</span>
+        </div>
+      </div>
+
+      <!-- 12 COMPLEX PROBLEM SOLVING -->
+      <div class="exp-item">
+        <div class="exp-dot ed-p"></div>
+        <div class="exp-header">
+          <div class="exp-title ep">&#x25B6; COMPLEX PROBLEM SOLVING</div>
+          <span class="exp-badge eb-p">CREATIVE APPROACH</span>
+        </div>
+        <p class="exp-desc">Tackling non-standard, high-stakes problems with creative and unconventional solutions. Known for finding elegant, efficient answers to complex operational, technical, and data challenges — especially under tight deadlines and high-pressure environments.</p>
+        <div class="exp-tags">
+          <span class="tag tg">Algorithm Design</span><span class="tag tp">Creative Solutions</span>
+          <span class="tag tp">System Architecture</span><span class="tag tg">Optimization</span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- PROJECTS -->
+  <div class="section" id="sec-projects">
+    <div class="section-label">DEPLOYED PROJECTS</div>
+    <div class="projects-grid">
+      <div class="project-card featured">
+        <div class="proj-header"><div class="proj-name">&#x25B6; OMR RESULT PROCESSING PLATFORM</div><span class="proj-badge badge-done">250+ DONE</span></div>
+        <p class="proj-desc">End-to-end OMR scanning and result processing platform. Handles admission tests (60+), recruitment tests (150+), and election voting (40+). Full workflow: MCQ &amp; Litho Coded sheet design in Illustrator → scanning → automated scoring → merit ranking → PDF report output.</p>
+        <div class="proj-stack">
+          <span class="tag tc">OMR Scanner</span><span class="tag ta">Adobe Illustrator</span>
+          <span class="tag ta">FoxPro</span><span class="tag ta">Excel VBA</span><span class="tag tg">Python</span><span class="tag tp">Innovative Design</span>
+        </div>
+      </div>
+      <div class="project-card">
+        <div class="proj-header"><div class="proj-name">&#x25B6; LITHO CODED OMR SHEET SYSTEM</div><span class="proj-badge badge-done">COMPLETED</span></div>
+        <p class="proj-desc">Designed precision Litho Coded OMR answer sheets using Adobe Illustrator &amp; Photoshop with scanner timing marks, registration fields, and code zones for automated candidate identification.</p>
+        <div class="proj-stack"><span class="tag ta">Adobe Illustrator</span><span class="tag ta">Photoshop</span><span class="tag tc">Litho Coded OMR</span></div>
+      </div>
+      <div class="project-card">
+        <div class="proj-header"><div class="proj-name">&#x25B6; ELECTION VOTING SYSTEM</div><span class="proj-badge badge-done">40+ DONE</span></div>
+        <p class="proj-desc">OMR-based transparent ballot system for institutional and organizational elections. Tamper-proof vote counting with verified result generation and accuracy audit trail.</p>
+        <div class="proj-stack"><span class="tag tc">OMR</span><span class="tag ta">Data Integrity</span><span class="tag tp">Accuracy Checking</span></div>
+      </div>
+      <div class="project-card">
+        <div class="proj-header"><div class="proj-name">&#x25B6; DATA ANALYSIS DASHBOARDS</div><span class="proj-badge badge-done">COMPLETED</span></div>
+        <p class="proj-desc">Custom Excel and Python-based analytical dashboards for HR, education, and governance clients. Automated report generation with pivot tables, macros, and charts.</p>
+        <div class="proj-stack"><span class="tag ta">Excel VBA</span><span class="tag tg">Python</span><span class="tag tg">SQL</span><span class="tag ta">Dashboards</span></div>
+      </div>
+      <div class="project-card">
+        <div class="proj-header"><div class="proj-name">&#x25B6; SYS-MONITOR DASHBOARD</div><span class="proj-badge badge-live">LIVE</span></div>
+        <p class="proj-desc">Real-time Linux system monitoring with web dashboard, CPU/memory/network tracking, alerting and historical graphs via WebSockets.</p>
+        <div class="proj-stack"><span class="tag tg">Python</span><span class="tag tg">WebSocket</span><span class="tag tg">React</span><span class="tag tg">Docker</span></div>
+      </div>
+      <div class="project-card">
+        <div class="proj-header"><div class="proj-name">&#x25B6; FOXPRO MANAGEMENT SYSTEM</div><span class="proj-badge badge-done">COMPLETED</span></div>
+        <p class="proj-desc">Institutional data management application in Visual FoxPro — data entry, indexed file management, and automated report generation for legacy infrastructure.</p>
+        <div class="proj-stack"><span class="tag ta">Visual FoxPro</span><span class="tag tg">xBase</span><span class="tag tg">Report Builder</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONTACT -->
+  <div class="section" id="sec-contact">
+    <div class="section-label">ESTABLISH CONNECTION</div>
+    <div class="contact-grid">
+      <a class="contact-card" href="mailto:anza.rashel.cse@gmail.com">
+        <div class="contact-icon ci-g">@</div>
+        <div><div class="contact-label">EMAIL</div><div class="contact-value">anza.rashel.cse@gmail.com</div></div>
+      </a>
+      <a class="contact-card" href="https://github.com/rashel68" target="_blank">
+        <div class="contact-icon ci-a">GH</div>
+        <div><div class="contact-label">GITHUB</div><div class="contact-value">github.com/rashel68</div></div>
+      </a>
+      <a class="contact-card" href="https://bd.linkedin.com/in/md-rashel-341068" target="_blank">
+        <div class="contact-icon ci-c">LI</div>
+        <div><div class="contact-label">LINKEDIN</div><div class="contact-value">md-rashel-341068</div></div>
+      </a>
+      <a class="contact-card" href="https://facebook.com/rashel341068" target="_blank">
+        <div class="contact-icon ci-f">FB</div>
+        <div><div class="contact-label">FACEBOOK</div><div class="contact-value">facebook.com/rashel341068</div></div>
+      </a>
+      <div class="contact-card">
+        <div class="contact-icon ci-r">BD</div>
+        <div><div class="contact-label">LOCATION</div><div class="contact-value">Dhaka, Bangladesh</div></div>
+      </div>
+    </div>
+    <div class="terminal">
+      <div class="terminal-header">
+        <div class="t-dot r"></div><div class="t-dot y"></div><div class="t-dot g"></div>
+        <div class="terminal-title">send_message.sh</div>
+      </div>
+      <div class="terminal-body">
+        <div class="t-cmd" style="margin-bottom:12px;">$ ./contact --interactive</div>
+        <div class="contact-form">
+          <div class="form-field"><label class="form-label">// YOUR NAME</label><input class="form-input" type="text" placeholder="enter name..."></div>
+          <div class="form-field"><label class="form-label">// YOUR EMAIL</label><input class="form-input" type="email" placeholder="enter email..."></div>
+          <div class="form-field"><label class="form-label">// MESSAGE</label><textarea class="form-textarea" placeholder="write your message..."></textarea></div>
+          <div><button class="btn btn-primary" onclick="sendMsg()" style="width:100%;">TRANSMIT MESSAGE</button></div>
+          <div id="form-status" style="font-size:12px;color:var(--green);display:none;padding-top:4px;">&#x2714; Transmitted. Will respond within 24hrs.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CV -->
+  <div class="section" id="sec-cv">
+    <div class="section-label">CURRICULUM VITAE</div>
+    <div class="cv-panel">
+      <div class="cv-title-row">
+        <div class="cv-title">&#x25B6; RASHEL_CV.PDF</div>
+        <div class="cv-meta">updated: 2025</div>
+      </div>
+      <div class="cv-preview">
+        <div class="cv-row"><span class="cv-key">NAME</span><span class="cv-val">Md. Rashel</span></div>
+        <div class="cv-row"><span class="cv-key">ROLE</span><span class="cv-val">System Engineer &amp; Programmer</span></div>
+        <div class="cv-row"><span class="cv-key">EXPERIENCE</span><span class="cv-val">5+ Years</span></div>
+        <div class="cv-row"><span class="cv-key">EMAIL</span><span class="cv-val">anza.rashel.cse@gmail.com</span></div>
+        <div class="cv-row"><span class="cv-key">GITHUB</span><span class="cv-val">github.com/rashel68</span></div>
+        <div class="cv-row"><span class="cv-key">LINKEDIN</span><span class="cv-val">bd.linkedin.com/in/md-rashel-341068</span></div>
+        <div class="cv-row"><span class="cv-key">PROJECTS</span><span class="cv-val">250+ (Admission: 60+, Recruitment: 150+, Election: 40+)</span></div>
+        <div class="cv-row"><span class="cv-key">KEY SKILLS</span><span class="cv-val">OMR, Innovative System Design, Adobe AI/PS, FoxPro, Data Analysis, Excel VBA, Web Dev</span></div>
+      </div>
+      <div style="margin-bottom:13px;">
+        <div style="font-size:10px;color:var(--text-dim);letter-spacing:1px;margin-bottom:8px;">// UPLOAD YOUR OWN CV FILE</div>
+        <label style="display:inline-flex;align-items:center;gap:8px;font-size:11px;color:var(--text-dim);cursor:pointer;padding:8px 14px;border:1px solid var(--border);border-radius:3px;transition:border-color 0.2s;" onmouseover="this.style.borderColor='var(--green-dim)'" onmouseout="this.style.borderColor='var(--border)'">
+          &#128194; BROWSE CV FILE (PDF)
+          <input type="file" id="cv-file-input" accept=".pdf,.doc,.docx" style="display:none" onchange="loadCV(event)">
+        </label>
+        <span id="cv-filename" style="font-size:10px;color:var(--green);margin-left:10px;"></span>
+      </div>
+      <div class="cv-actions">
+        <button class="btn btn-amber" onclick="downloadCV()">&#11123; DOWNLOAD CV</button>
+        <button class="btn btn-outline" onclick="previewCV()">&#128065; PREVIEW</button>
+        <button class="btn btn-outline" onclick="copyEmail()">&#128203; COPY EMAIL</button>
+      </div>
+      <div id="cv-action-msg" style="font-size:11px;color:var(--green);margin-top:10px;display:none;"></div>
+    </div>
+    <div style="background:var(--panel);border:1px solid var(--border);border-radius:4px;padding:16px;">
+      <div style="font-size:10px;color:var(--text-dim);letter-spacing:2px;margin-bottom:8px;">// GENERATE CV WITH AI</div>
+      <p style="font-size:11px;color:var(--text-dim);line-height:1.8;margin-bottom:12px;">No CV file? Generate a professional CV from your full profile automatically.</p>
+      <button class="btn btn-primary" onclick="generateCV()">&#9998; GENERATE CV WITH AI &#8599;</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  let cvFileData = null, cvFileName = 'Rashel_CV.pdf';
+
+  function show(page) {
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.nav-links a').forEach(a => a.classList.remove('active'));
+    document.getElementById('sec-' + page).classList.add('active');
+    document.getElementById('nav-' + page).classList.add('active');
+    if (page === 'skills') animateBars();
+  }
+
+  function animateBars() {
+    setTimeout(() => {
+      document.querySelectorAll('.bar-fill').forEach(b => { b.style.width = b.dataset.w + '%'; });
+    }, 100);
+  }
+
+  function loadPhoto(e) {
+    const file = e.target.files[0]; if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const img = document.getElementById('profile-photo');
+      img.src = ev.target.result; img.style.display = 'block';
+      document.getElementById('photo-placeholder').style.display = 'none';
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function loadCV(e) {
+    const file = e.target.files[0]; if (!file) return;
+    cvFileName = file.name;
+    document.getElementById('cv-filename').textContent = '✔ ' + file.name;
+    const reader = new FileReader();
+    reader.onload = ev => { cvFileData = ev.target.result; };
+    reader.readAsDataURL(file);
+  }
+
+  function downloadCV() {
+    if (cvFileData) {
+      const a = document.createElement('a'); a.href = cvFileData; a.download = cvFileName; a.click();
+    } else {
+      const blob = new Blob([cvText()], { type: 'text/plain' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'Md_Rashel_CV.txt'; a.click();
+      URL.revokeObjectURL(url);
+      showCVMsg('Downloaded as text. Upload a PDF for a formatted version.');
+    }
+  }
+
+  function cvText() {
+    return `=============================================================
+  MD. RASHEL — SYSTEM ENGINEER & PROGRAMMER
+=============================================================
+Experience : 5+ Years
+Email      : anza.rashel.cse@gmail.com
+GitHub     : github.com/rashel68
+LinkedIn   : bd.linkedin.com/in/md-rashel-341068
+Facebook   : facebook.com/rashel341068
+Location   : Dhaka, Bangladesh
+
+PROJECT SUMMARY
+---------------
+Admission Test Result Processing  : 60+ Projects
+Recruitment Test Result Processing : 150+ Projects
+Election Voting Systems            : 40+ Projects
+TOTAL                              : 250+ Projects
+
+SPECIALIZATIONS
+---------------
+- Innovative System Design & System Accuracy Checking
+- OMR Scanner Specialist
+- MCQ OMR Sheet Design (Adobe Illustrator & Photoshop)
+- Litho Coded OMR Sheet Design
+- Data Analysis & Reporting
+- FoxPro Programming
+- MS Excel Advanced (VBA, Macros, Dashboards)
+- Passionate Web Developer
+- Complex Problem Solving (Creative Approach)
+
+SKILLS
+------
+Languages   : Python, C/C++, JavaScript, Bash, SQL, FoxPro
+Design      : Adobe Illustrator, Photoshop, OMR Sheet Design
+Systems     : Linux, Networking, POSIX, Shell Scripting
+Backend     : Node.js, Django, REST APIs, PostgreSQL, Redis
+Web         : React, HTML/CSS, TypeScript, Vue.js
+MS Office   : Excel Advanced, VBA/Macros, Word, PPT, Access
+OMR Tools   : Scanning, MCQ & Litho Coded Sheet, Automation
+=============================================================`;
+  }
+
+  function previewCV() {
+    if (cvFileData && cvFileName.endsWith('.pdf')) window.open(cvFileData);
+    else showCVMsg('Upload a PDF file to enable preview.');
+  }
+
+  function copyEmail() {
+    navigator.clipboard.writeText('anza.rashel.cse@gmail.com').then(() => {
+      showCVMsg('Copied: anza.rashel.cse@gmail.com');
+    });
+  }
+
+  function showCVMsg(msg) {
+    const el = document.getElementById('cv-action-msg');
+    el.textContent = '> ' + msg; el.style.display = 'block';
+    setTimeout(() => { el.style.display = 'none'; }, 4000);
+  }
+
+  function generateCV() {
+    if (typeof sendPrompt === 'function') {
+      sendPrompt('Generate a professional CV for Md. Rashel — System Engineer & Programmer, 5+ years. Key specializations: Innovative System Design & Accuracy Checking, OMR Specialist (Admission: 60+, Recruitment: 150+, Election: 40+ projects), MCQ & Litho Coded OMR Sheet Design (Adobe Illustrator & Photoshop), Data Analysis, FoxPro Programming, MS Excel Advanced/VBA, Passionate Web Developer, Complex Problem Solving. Contact: anza.rashel.cse@gmail.com, github.com/rashel68, bd.linkedin.com/in/md-rashel-341068, Dhaka Bangladesh.');
+    }
+  }
+
+  function sendMsg() {
+    const s = document.getElementById('form-status');
+    s.style.display = 'block'; setTimeout(() => s.style.display = 'none', 5000);
+  }
+
+  // Matrix rain
+  const canvas = document.getElementById('matrix-bg');
+  const ctx = canvas.getContext('2d');
+  canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+  const cols = Math.floor(canvas.width / 16);
+  const drops = Array(cols).fill(1);
+  const chars = 'アイウエオカキクケコ0123456789ABCDEF<>/{}[]|\\!@#';
+  function drawMatrix() {
+    ctx.fillStyle = 'rgba(10,15,10,0.05)';
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle = '#00ff88'; ctx.font = '13px Share Tech Mono';
+    drops.forEach((y,i) => {
+      ctx.fillText(chars[Math.floor(Math.random()*chars.length)], i*16, y*16);
+      if (y*16 > canvas.height && Math.random() > 0.975) drops[i] = 0;
+      drops[i]++;
+    });
+  }
+  setInterval(drawMatrix, 60);
+  window.addEventListener('resize', () => { canvas.width = window.innerWidth; canvas.height = window.innerHeight; });
+</script>
